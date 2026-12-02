@@ -56,7 +56,7 @@ export function PrivacyPanel({ type }) {
             'Jawaban dipakai untuk refleksi pribadi. Guru hanya melihat bagian yang kamu pilih saat konsultasi.',
           ],
           [
-            'Agregat kelas',
+            'Agregat anonim',
             'Persetujuan agregat terpisah dari berbagi konsultasi; kelompok kecil disembunyikan server.',
           ],
           ['Akhir retensi', retentionLabel],
@@ -76,11 +76,11 @@ export function PrivacyPanel({ type }) {
           <div className="stack-tight">
             <h2>Lokasi penyimpanan</h2>
             <p className="caption">
-              {e.account ? 'Akun kelas di server' : 'Akun pengelola di server'}
+              {e.account ? 'Akun siswa di server' : 'Akun pengelola di server'}
             </p>
             {e.account && (
               <Check
-                label="Saya mengizinkan kontribusi agregat anonim kelas"
+                label="Saya mengizinkan kontribusi agregat anonim"
                 checked={e.aggregateConsent}
                 onChange={(ev) => e.contribute(ev.target.checked)}
               />

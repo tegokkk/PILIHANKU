@@ -76,8 +76,7 @@ function Approvals() {
   return (
     <>
       <Heading eyebrow="RUANG SUPERADMIN" title="Pendaftaran Siswa">
-        Tinjau pengajuan akun siswa berdasarkan kelas tujuan. Refleksi privat siswa tidak dibuka di
-        sini.
+        Tinjau pengajuan akun siswa. Refleksi privat siswa tidak dibuka di sini.
       </Heading>
       <Tabs
         value={status}
@@ -159,9 +158,7 @@ function Approvals() {
                   >
                     <span className="list-item-main">
                       <strong>{item.display_name}</strong>
-                      <small>
-                        {item.username_normalized} · {item.label}
-                      </small>
+                      <small>{item.username_normalized}</small>
                       <small>{new Date(item.submitted_at).toLocaleString('id-ID')}</small>
                     </span>
                     <StatusBadge status={item.status} />
@@ -206,7 +203,6 @@ function Approvals() {
                 items={[
                   ['Nama tampilan', selected.display_name],
                   ['Username', selected.username_normalized],
-                  ['Kelas tujuan', `${selected.label} · ${selected.academic_year}`],
                   ['Status', <StatusBadge key="st" status={selected.status} />],
                 ]}
               />
@@ -248,10 +244,8 @@ function Approvals() {
 
 function TeacherDashboard() {
   const [tab, setTab] = useTab('ringkasan', ['ringkasan', 'permintaan', 'riwayat']),
-    [classesPage, setClassesPage] = useState(1),
-    classes = useResource(`/classes?page=${classesPage}`),
+    classes = useResource('/classes?page=1'),
     [page, setPage] = useState(1),
-    [classId, setClassId] = useState(''),
     [detail, setDetail] = useState(null),
     [error, setError] = useState(''),
     [statusFilter, setStatusFilter] = useState(''),
@@ -263,7 +257,10 @@ function TeacherDashboard() {
   if (tab === 'permintaan' && statusFilter) inboxQuery.set('status', statusFilter);
   if (tab === 'riwayat') inboxQuery.set('section', sectionFilter || 'any');
   const inbox = useResource('/teacher/consultations?' + inboxQuery);
-  const summaryResource = useResource(classId ? `/teacher/classes/${classId}/summary` : null);
+  const defaultClassId = classes.data?.items?.[0]?.id || '';
+  const summaryResource = useResource(
+    defaultClassId ? `/teacher/classes/${defaultClassId}/summary` : null
+  );
   const summary = summaryResource.data;
   const detailSequence = useRef(0);
   const tabDir = useDirectionalValue(tab, ['ringkasan', 'permintaan', 'riwayat']);
@@ -312,8 +309,8 @@ function TeacherDashboard() {
   return (
     <>
       <Heading eyebrow="RUANG GURU BK" title="Dampingi langkah mereka">
-        Pantau ringkasan kelas secara anonim, tindak lanjuti konsultasi, dan lihat jawaban yang
-        dibagikan siswa.
+        Pantau ringkasan secara anonim, tindak lanjuti konsultasi, dan lihat jawaban yang dibagikan
+        siswa.
       </Heading>
       <Tabs
         value={tab}
@@ -325,7 +322,7 @@ function TeacherDashboard() {
           setDetail(null);
         }}
         items={[
-          ['ringkasan', 'Ringkasan Kelas'],
+          ['ringkasan', 'Ringkasan'],
           ['permintaan', 'Permintaan'],
           ['riwayat', 'Riwayat Jawaban'],
         ]}
@@ -334,30 +331,9 @@ function TeacherDashboard() {
       <div key={tab} className={`tab-panel-enter tab-${tabDir}`}>
         {tab === 'ringkasan' ? (
           <section className="surface stack">
-            <Pagination
-              page={classesPage}
-              total={classes.data?.total}
-              loading={classes.loading}
-              onChange={setClassesPage}
-            />
-            <div className="filter-control">
-              <Field
-                as="select"
-                label="Kelas dan tahun ajaran berwenang"
-                value={classId}
-                onChange={(e) => {
-                  setClassId(e.target.value);
-                }}
-              >
-                <option value="">Pilih kelas</option>
-                {classes.data?.items.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {c.label} · {c.academic_year}
-                  </option>
-                ))}
-              </Field>
-            </div>
-            {summary?.suppressed ? (
+            {classes.loading || summaryResource.loading ? (
+              <LoadingState label="Memuat ringkasan…" rows={3} />
+            ) : summary?.suppressed ? (
               <Notice>Data belum cukup untuk ditampilkan secara aman.</Notice>
             ) : summary ? (
               <div className="stack tab-panel-enter">
@@ -413,8 +389,8 @@ function TeacherDashboard() {
               </div>
             ) : (
               <EmptyState
-                title="Pilih kelas terlebih dahulu"
-                description="Agregat kelas akan tampil jika memenuhi ambang privasi server."
+                title="Ringkasan belum tersedia"
+                description="Agregat akan tampil jika memenuhi ambang privasi server."
               />
             )}
             <p className="caption">
@@ -477,10 +453,7 @@ function TeacherDashboard() {
                       onClick={() => open(item.id)}
                     >
                       <span className="list-item-main">
-                        <strong>
-                          {item.nickname}
-                          {item.class_label ? ` · ${item.class_label}` : ''}
-                        </strong>
+                        <strong>{item.nickname}</strong>
                         <small>
                           {item.topic} · {new Date(item.created_at).toLocaleDateString('id-ID')}
                         </small>

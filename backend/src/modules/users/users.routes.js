@@ -56,7 +56,7 @@ export function usersRoutes(db) {
           username,
           displayName: text(50).min(1),
           password,
-          classIds: classIdsSchema,
+          classIds: classIdsSchema.optional(),
         })
         .strict(),
       req.body
@@ -64,15 +64,38 @@ export function usersRoutes(db) {
     const id = randomUUID(),
       passwordHash = await hashPassword(input.password);
     await db.transaction(async (trx) => {
-      const cls = await trx('classes')
-        .where({ school_id: req.user.school_id })
-        .whereIn('id', input.classIds);
-      fail(
-        cls.length === new Set(input.classIds).size,
-        422,
-        'CLASS_INVALID',
-        'Kelas tidak tersedia.'
-      );
+      let targetClassIds = input.classIds;
+      if (targetClassIds !== undefined) {
+        const cls = await trx('classes')
+          .where({ school_id: req.user.school_id })
+          .whereIn('id', targetClassIds);
+        fail(
+          cls.length === new Set(targetClassIds).size,
+          422,
+          'CLASS_INVALID',
+          'Kelas tidak tersedia.'
+        );
+      } else {
+        let activeClasses = await trx('classes')
+          .where({ school_id: req.user.school_id, active: true })
+          .select('id');
+        if (activeClasses.length === 0) {
+          const now = new Date();
+          const year = now.getUTCFullYear();
+          const defaultId = randomUUID();
+          await trx('classes').insert({
+            id: defaultId,
+            school_id: req.user.school_id,
+            label: 'Umum',
+            grade: 'XII',
+            academic_year: `${year}/${year + 1}`,
+            retention_end_at: new Date(now.getTime() + 365 * 86400000),
+            active: true,
+          });
+          activeClasses = [{ id: defaultId }];
+        }
+        targetClassIds = activeClasses.map((c) => c.id);
+      }
       await trx('users').insert({
         id,
         school_id: req.user.school_id,
@@ -84,9 +107,9 @@ export function usersRoutes(db) {
         must_change_password: true,
       });
       await trx('teacher_profiles').insert({ user_id: id, school_id: req.user.school_id });
-      if (input.classIds.length)
+      if (targetClassIds.length)
         await trx('teacher_class_assignments').insert(
-          input.classIds.map((class_id) => ({
+          targetClassIds.map((class_id) => ({
             teacher_id: id,
             class_id,
             school_id: req.user.school_id,

@@ -36,42 +36,28 @@ const previewLabels = {
 export default function ManagementPage() {
   const { user } = useAuth(),
     admin = user.role === 'superadmin';
-  const allowedTabs = admin ? ['akun', 'kelas', 'layanan'] : ['bank', 'kelas'];
+  const allowedTabs = admin ? ['akun', 'layanan'] : ['bank'];
   const [tab, setTab] = useTab(admin ? 'akun' : 'bank', allowedTabs);
   const tabDir = useDirectionalValue(tab, allowedTabs);
   return (
     <>
       <Heading eyebrow={admin ? 'RUANG SUPERADMIN' : 'RUANG GURU BK'} title="Kelola Informasi">
         {admin
-          ? 'Kelola akun BK, kelas, dan kesiapan layanan konsultasi.'
-          : 'Perbarui bank informasi jalur dan kelas yang ditugaskan.'}
+          ? 'Kelola akun BK, siswa, dan kesiapan layanan konsultasi.'
+          : 'Perbarui bank informasi jalur untuk siswa.'}
       </Heading>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={
-          admin
-            ? [
-                ['akun', 'Akun BK & Siswa'],
-                ['kelas', 'Kelas'],
-                ['layanan', 'Layanan'],
-              ]
-            : [
-                ['bank', 'Bank Informasi'],
-                ['kelas', 'Kelas'],
-              ]
-        }
-      />
+      {admin && (
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            ['akun', 'Akun BK & Siswa'],
+            ['layanan', 'Layanan'],
+          ]}
+        />
+      )}
       <div key={tab} className={`tab-panel-enter tab-${tabDir}`}>
-        {tab === 'akun' ? (
-          <Accounts />
-        ) : tab === 'kelas' ? (
-          <Classes admin={admin} />
-        ) : tab === 'layanan' ? (
-          <Service />
-        ) : (
-          <Bank />
-        )}
+        {tab === 'akun' ? <Accounts /> : tab === 'layanan' ? <Service /> : <Bank />}
       </div>
     </>
   );
@@ -80,17 +66,13 @@ export default function ManagementPage() {
 function Accounts() {
   const [page, setPage] = useState(1),
     resource = useResource(`/admin/users?page=${page}`),
-    [classesPage, setClassesPage] = useState(1),
-    classes = useResource(`/classes?page=${classesPage}`),
     [selected, setSelected] = useState(null),
-    [form, setForm] = useState({ username: '', displayName: '', password: '', classIds: [] }),
+    [form, setForm] = useState({ username: '', displayName: '', password: '' }),
     [password, setPassword] = useState(''),
     [note, setNote] = useState(''),
-    [classIds, setClassIds] = useState([]),
     [message, setMessage] = useState(''),
     [creating, setCreating] = useState(false),
     [asideExiting, triggerAsideExit, resetAsideExit] = useExitAction();
-  const options = classes.data?.items || [];
   const set = (k, v) => setForm({ ...form, [k]: v });
   const hasAside = creating || Boolean(selected);
   return (
@@ -108,7 +90,7 @@ function Accounts() {
             Buat akun BK
           </Button>
         </div>
-        <Notice type="error">{resource.error || classes.error}</Notice>
+        <Notice type="error">{resource.error}</Notice>
         <Notice type="success">{message}</Notice>
         {resource.loading ? (
           <LoadingState label="Memuat akun…" rows={3} />
@@ -122,7 +104,6 @@ function Accounts() {
                 onClick={() => {
                   resetAsideExit();
                   setSelected(u);
-                  setClassIds(u.classIds);
                   setCreating(false);
                   setPassword('');
                   setNote('');
@@ -190,34 +171,10 @@ function Accounts() {
             value={form.password}
             onChange={(e) => set('password', e.target.value)}
           />
-          <fieldset>
-            <legend>Penugasan kelas</legend>
-            <Pagination
-              page={classesPage}
-              total={classes.data?.total}
-              loading={classes.loading}
-              onChange={setClassesPage}
-            />
-            {options.map((c) => (
-              <Check
-                key={c.id}
-                label={`${c.label} · ${c.academic_year}`}
-                checked={form.classIds.includes(c.id)}
-                onChange={(e) =>
-                  set(
-                    'classIds',
-                    e.target.checked
-                      ? [...form.classIds, c.id]
-                      : form.classIds.filter((id) => id !== c.id)
-                  )
-                }
-              />
-            ))}
-          </fieldset>
           <AsyncButton
             action={async () => {
               await api('/admin/users/bk', { method: 'POST', body: form });
-              setForm({ username: '', displayName: '', password: '', classIds: [] });
+              setForm({ username: '', displayName: '', password: '' });
               setCreating(false);
               setMessage('Akun BK dibuat. Password awal wajib diganti.');
               await resource.reload();
@@ -264,45 +221,6 @@ function Accounts() {
                 {selected.status === 'approved' ? 'Nonaktifkan akun' : 'Aktifkan kembali'}
               </AsyncButton>
             )}
-            {selected.role === 'bk' && (
-              <div className="stack-tight">
-                <hr />
-                <h3>Penugasan kelas</h3>
-                <Pagination
-                  page={classesPage}
-                  total={classes.data?.total}
-                  loading={classes.loading}
-                  onChange={setClassesPage}
-                />
-                {options.map((c) => (
-                  <Check
-                    key={c.id}
-                    label={`${c.label} · ${c.academic_year}`}
-                    checked={classIds.includes(c.id)}
-                    onChange={(e) =>
-                      setClassIds(
-                        e.target.checked
-                          ? [...classIds, c.id]
-                          : classIds.filter((id) => id !== c.id)
-                      )
-                    }
-                  />
-                ))}
-                <AsyncButton
-                  variant="outline"
-                  action={async () => {
-                    await api(`/admin/users/${selected.id}/assignments`, {
-                      method: 'PUT',
-                      body: { classIds },
-                    });
-                    setMessage('Penugasan disimpan; guru perlu masuk kembali.');
-                    await resource.reload();
-                  }}
-                >
-                  Simpan penugasan
-                </AsyncButton>
-              </div>
-            )}
             <div className="stack-tight">
               <hr />
               <h3>Reset akses terverifikasi</h3>
@@ -343,133 +261,6 @@ function Accounts() {
         )
       )}
     </div>
-  );
-}
-
-function Classes({ admin }) {
-  const [page, setPage] = useState(1),
-    resource = useResource(`/classes?page=${page}`),
-    [form, setForm] = useState({
-      label: '',
-      grade: 'XI',
-      academicYear: '2026/2027',
-      retentionEnd: '',
-    }),
-    [creating, setCreating] = useState(false),
-    [createExiting, triggerCreateExit, resetCreateExit] = useExitAction();
-  return (
-    <section className="surface stack">
-      <div className="section-bar">
-        <h2>Kelas berwenang</h2>
-        {admin && (
-          <Button
-            variant={creating ? 'plain' : 'outline'}
-            onClick={() => {
-              if (creating) triggerCreateExit(() => setCreating(false));
-              else {
-                resetCreateExit();
-                setCreating(true);
-              }
-            }}
-          >
-            {creating ? 'Batal' : 'Tambah kelas'}
-          </Button>
-        )}
-      </div>
-      <Notice type="error">{resource.error}</Notice>
-      <Pagination
-        page={page}
-        total={resource.data?.total}
-        loading={resource.loading}
-        onChange={setPage}
-      />
-      {creating && (
-        <Panel as="div" exiting={createExiting} direction="up" className="sub-card stack">
-          <h3>Kelas baru</h3>
-          <div className="grid-two">
-            <Field
-              label="Label kelas"
-              maxLength={100}
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-            />
-            <Field
-              as="select"
-              label="Tingkat"
-              value={form.grade}
-              onChange={(e) => setForm({ ...form, grade: e.target.value })}
-            >
-              <option>XI</option>
-              <option>XII</option>
-            </Field>
-            <Field
-              label="Tahun ajaran"
-              maxLength={20}
-              value={form.academicYear}
-              onChange={(e) => setForm({ ...form, academicYear: e.target.value })}
-            />
-            <Field
-              type="date"
-              label="Akhir retensi (UTC)"
-              value={form.retentionEnd}
-              onChange={(e) => setForm({ ...form, retentionEnd: e.target.value })}
-            />
-          </div>
-          <div className="action-row">
-            <AsyncButton
-              action={async () => {
-                await api('/classes', {
-                  method: 'POST',
-                  body: { ...form, retentionEnd: `${form.retentionEnd}T23:59:59.000Z` },
-                });
-                setCreating(false);
-                await resource.reload();
-              }}
-            >
-              Simpan kelas
-            </AsyncButton>
-          </div>
-        </Panel>
-      )}
-      {resource.loading ? (
-        <LoadingState label="Memuat kelas…" rows={2} />
-      ) : resource.data?.items.length ? (
-        resource.data.items.map((c) => (
-          <article className="class-item" key={c.id}>
-            <div className="class-item-info">
-              <div className="row">
-                <h3>
-                  {c.label} · {c.academic_year}
-                </h3>
-                <StatusBadge status={c.active ? 'Aktif' : 'Tidak aktif'} />
-              </div>
-              <p className="caption">
-                Akhir retensi: {new Date(c.retention_end_at).toLocaleDateString('id-ID')} · Data
-                dihapus sesuai tenggat.
-              </p>
-            </div>
-            <div className="action-row">
-              {admin && (
-                <AsyncButton
-                  variant="outline"
-                  action={() =>
-                    api(`/classes/${c.id}`, { method: 'PATCH', body: { active: !c.active } })
-                  }
-                  onSuccess={resource.reload}
-                >
-                  {c.active ? 'Nonaktifkan kelas' : 'Aktifkan kelas'}
-                </AsyncButton>
-              )}
-            </div>
-          </article>
-        ))
-      ) : (
-        <EmptyState
-          title="Belum ada kelas"
-          description="Tambahkan kelas untuk membuka pendaftaran siswa."
-        />
-      )}
-    </section>
   );
 }
 
